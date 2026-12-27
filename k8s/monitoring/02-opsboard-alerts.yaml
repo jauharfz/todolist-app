@@ -1,0 +1,70 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: opsboard-alerts
+  namespace: app-prod
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: opsboard.slo.rules
+      rules:
+        - alert: OpsBoardHighErrorRate
+          expr: sum(rate(http_requests_total{namespace="app-prod",status=~"5.."}[1m])) > 0.05
+          for: 30s
+          labels:
+            severity: critical
+            namespace: app-prod
+          annotations:
+            summary: "OpsBoard HTTP 5xx error spike detected in app-prod"
+            description: "5xx error rate is {{ $value | printf \"%.2f\" }} req/s (> 0.05 req/s threshold for 30s)."
+
+        - alert: OpsBoardDatabaseDown
+          expr: min(app_db_up{namespace="app-prod"}) == 0
+          for: 30s
+          labels:
+            severity: critical
+            namespace: app-prod
+          annotations:
+            summary: "OpsBoard lost connectivity to PostgreSQL StatefulSet"
+            description: "At least one OpsBoard replica reports app_db_up == 0 for 30s."
+
+        - alert: OpsBoardHighP95Latency
+          expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="app-prod"}[2m]))) > 0.3
+          for: 1m
+          labels:
+            severity: warning
+            namespace: app-prod
+          annotations:
+            summary: "OpsBoard p95 latency exceeded 300ms"
+            description: "Cluster-wide p95 HTTP latency is {{ $value | printf \"%.3f\" }}s (> 0.300s)."
+---
+apiVersion: monitoring.coreos.com/v1alpha1
+kind: AlertmanagerConfig
+metadata:
+  name: opsboard-discord-alerts
+  namespace: app-prod
+  labels:
+    release: kube-prometheus-stack
+spec:
+  route:
+    receiver: "null-receiver"
+    groupBy: ["alertname", "namespace"]
+    groupWait: 10s
+    groupInterval: 30s
+    repeatInterval: 2h
+    routes:
+      - receiver: "discord-opsboard"
+        matchers:
+          - name: namespace
+            value: app-prod
+            matchType: "="
+  receivers:
+    - name: "null-receiver"
+    - name: "discord-opsboard"
+      discordConfigs:
+        - apiURL:
+            name: discord-webhook
+            key: webhook-url
+          sendResolved: true
+
