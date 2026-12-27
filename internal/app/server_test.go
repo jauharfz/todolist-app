@@ -56,16 +56,16 @@ func TestIndexEmbeddedHTML(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("GET / status = %d, want 200", rec.Code)
 	}
-	if !strings.Contains(rec.Body.String(), "OpsBoard") {
-		t.Fatalf("expected OpsBoard HTML title in response")
+	if !strings.Contains(rec.Body.String(), "Catatan Tugas") {
+		t.Fatalf("expected Catatan Tugas HTML title in response")
 	}
 }
 
 func TestItemsCRUDAndPrometheusMetrics(t *testing.T) {
 	h := newTestHandler()
 
-	// 1. Create an item
-	body := bytes.NewBufferString(`{"title":"Rolled out v1.2.3","severity":"warning"}`)
+	// 1. Create a to-do item
+	body := bytes.NewBufferString(`{"title":"Revisi laporan bab 4","severity":"warning"}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/items", body)
 	req.Header.Set("Content-Type", "application/json")
 	rec := httptest.NewRecorder()
@@ -78,11 +78,28 @@ func TestItemsCRUDAndPrometheusMetrics(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
 		t.Fatalf("unmarshal created item: %v", err)
 	}
-	if created.Title != "Rolled out v1.2.3" || created.Severity != "warning" {
+	if created.Title != "Revisi laporan bab 4" || created.Severity != "warning" || created.Done {
 		t.Fatalf("unexpected created item: %+v", created)
 	}
 
-	// 2. List items
+	// 2. Mark item done via PATCH /api/v1/items/{id}
+	idPath := "/api/v1/items/" + strconv.FormatInt(created.ID, 10)
+	patchReq := httptest.NewRequest(http.MethodPatch, idPath, bytes.NewBufferString(`{"done":true}`))
+	patchReq.Header.Set("Content-Type", "application/json")
+	patchRec := httptest.NewRecorder()
+	h.ServeHTTP(patchRec, patchReq)
+	if patchRec.Code != http.StatusOK {
+		t.Fatalf("PATCH %s = %d (%s), want 200", idPath, patchRec.Code, patchRec.Body.String())
+	}
+	var toggled store.Item
+	if err := json.Unmarshal(patchRec.Body.Bytes(), &toggled); err != nil {
+		t.Fatalf("unmarshal toggled item: %v", err)
+	}
+	if !toggled.Done {
+		t.Fatalf("expected item.Done == true after PATCH, got %+v", toggled)
+	}
+
+	// 3. List items
 	listReq := httptest.NewRequest(http.MethodGet, "/api/v1/items", nil)
 	listRec := httptest.NewRecorder()
 	h.ServeHTTP(listRec, listReq)
@@ -90,15 +107,15 @@ func TestItemsCRUDAndPrometheusMetrics(t *testing.T) {
 		t.Fatalf("GET /api/v1/items = %d, want 200", listRec.Code)
 	}
 
-	// 3. Delete created item
-	delReq := httptest.NewRequest(http.MethodDelete, "/api/v1/items/"+strconv.FormatInt(created.ID, 10), nil)
+	// 4. Delete created item
+	delReq := httptest.NewRequest(http.MethodDelete, idPath, nil)
 	delRec := httptest.NewRecorder()
 	h.ServeHTTP(delRec, delReq)
 	if delRec.Code != http.StatusNoContent {
-		t.Fatalf("DELETE /api/v1/items/%d = %d, want 204", created.ID, delRec.Code)
+		t.Fatalf("DELETE %s = %d, want 204", idPath, delRec.Code)
 	}
 
-	// 4. Trigger simulated 500 error for RED error metric check
+	// 5. Trigger simulated 500 error for RED error metric check
 	errReq := httptest.NewRequest(http.MethodGet, "/api/v1/simulate/error", nil)
 	errRec := httptest.NewRecorder()
 	h.ServeHTTP(errRec, errReq)
@@ -106,7 +123,7 @@ func TestItemsCRUDAndPrometheusMetrics(t *testing.T) {
 		t.Fatalf("simulate/error = %d, want 500", errRec.Code)
 	}
 
-	// 5. Scrape /metrics and verify valid cumulative histogram & RED counters
+	// 6. Scrape /metrics and verify valid cumulative histogram & RED counters
 	mReq := httptest.NewRequest(http.MethodGet, "/metrics", nil)
 	mRec := httptest.NewRecorder()
 	h.ServeHTTP(mRec, mReq)
@@ -118,6 +135,7 @@ func TestItemsCRUDAndPrometheusMetrics(t *testing.T) {
 		`app_db_up 1`,
 		`app_items_created_total 1`,
 		`http_requests_total{method="POST",route="/api/v1/items",status="201"} 1`,
+		`http_requests_total{method="PATCH",route="/api/v1/items/{id}",status="200"} 1`,
 		`http_requests_total{method="DELETE",route="/api/v1/items/{id}",status="204"} 1`,
 		`http_requests_total{method="GET",route="/api/v1/simulate/error",status="500"} 1`,
 		`http_request_duration_seconds_bucket{route="/api/v1/items",le="+Inf"} 2`,

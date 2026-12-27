@@ -13,21 +13,24 @@ import (
 
 var ErrNotFound = errors.New("item not found")
 
-// Item represents an operational event or deployment note shown on OpsBoard.
+// Item represents a student to-do task persisted in PostgreSQL (or fallback memory).
+// JSON field names preserve 100% backward compatibility with existing scripts and probes.
 type Item struct {
 	ID        int64     `json:"id"`
 	Title     string    `json:"title"`
 	Severity  string    `json:"severity"`
+	Done      bool      `json:"done"`
 	CreatedBy string    `json:"created_by"`
 	CreatedAt time.Time `json:"created_at"`
 }
 
-// Store abstracts item persistence across PostgreSQL and fallback in-memory storage.
+// Store abstracts task persistence across PostgreSQL and fallback in-memory storage.
 type Store interface {
 	Backend() string
 	Ping(ctx context.Context) error
 	List(ctx context.Context) ([]Item, error)
 	Create(ctx context.Context, title, severity, podName string) (Item, error)
+	UpdateDone(ctx context.Context, id int64, done *bool) (Item, error)
 	Delete(ctx context.Context, id int64) error
 	Close() error
 }
@@ -46,8 +49,9 @@ func NewMemoryStore(podName string) *MemoryStore {
 		items: []Item{
 			{
 				ID:        1,
-				Title:     "Initial cluster health check ready (in-memory mode)",
-				Severity:  "info",
+				Title:     "Finalisasi slide presentasi & demo proyek kelompok",
+				Severity:  "warning",
+				Done:      false,
 				CreatedBy: podName,
 				CreatedAt: time.Now().UTC().Truncate(time.Second),
 			},
@@ -62,9 +66,17 @@ func (m *MemoryStore) Close() error                 { return nil }
 func (m *MemoryStore) List(_ context.Context) ([]Item, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	out := make([]Item, len(m.items))
-	for i := range m.items {
-		out[i] = m.items[len(m.items)-1-i]
+	out := make([]Item, 0, len(m.items))
+	// Active tasks first (newest to oldest), followed by completed tasks (newest to oldest)
+	for i := len(m.items) - 1; i >= 0; i-- {
+		if !m.items[i].Done {
+			out = append(out, m.items[i])
+		}
+	}
+	for i := len(m.items) - 1; i >= 0; i-- {
+		if m.items[i].Done {
+			out = append(out, m.items[i])
+		}
 	}
 	return out, nil
 }
@@ -76,12 +88,29 @@ func (m *MemoryStore) Create(_ context.Context, title, severity, podName string)
 		ID:        m.nextID,
 		Title:     title,
 		Severity:  severity,
+		Done:      false,
 		CreatedBy: podName,
 		CreatedAt: time.Now().UTC().Truncate(time.Second),
 	}
 	m.nextID++
 	m.items = append(m.items, it)
 	return it, nil
+}
+
+func (m *MemoryStore) UpdateDone(_ context.Context, id int64, done *bool) (Item, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for i := range m.items {
+		if m.items[i].ID == id {
+			if done == nil {
+				m.items[i].Done = !m.items[i].Done
+			} else {
+				m.items[i].Done = *done
+			}
+			return m.items[i], nil
+		}
+	}
+	return Item{}, ErrNotFound
 }
 
 func (m *MemoryStore) Delete(_ context.Context, id int64) error {
@@ -115,40 +144,53 @@ func NewPostgresStore(ctx context.Context, dsn string) (*PostgresStore, error) {
 	return s, nil
 }
 
-func (p *PostgresStore) Backend() string                  { return "postgresql" }
-func (p *PostgresStore) Ping(ctx context.Context) error   { return p.pg.Ping(ctx) }
-func (p *PostgresStore) Close() error                     { return p.pg.Close() }
+func (p *PostgresStore) Backend() string                { return "postgresql" }
+func (p *PostgresStore) Ping(ctx context.Context) error { return p.pg.Ping(ctx) }
+func (p *PostgresStore) Close() error                   { return p.pg.Close() }
 
+// migrate is forward- and backward-compatible with existing StatefulSet PVCs:
+// if ops_items already exists from an earlier deployment, ADD COLUMN IF NOT EXISTS
+// upgrades the table online in O(1) catalog time without touching existing rows.
 func (p *PostgresStore) migrate(ctx context.Context) error {
-	const schema = `
+	const createSchema = `
 CREATE TABLE IF NOT EXISTS ops_items (
     id BIGSERIAL PRIMARY KEY,
     title TEXT NOT NULL,
     severity TEXT NOT NULL DEFAULT 'info',
+    done BOOLEAN NOT NULL DEFAULT FALSE,
     created_by TEXT NOT NULL DEFAULT 'unknown',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );`
-	return p.pg.Exec(ctx, schema)
+	if err := p.pg.Exec(ctx, createSchema); err != nil {
+		return err
+	}
+	const addDoneCol = `ALTER TABLE ops_items ADD COLUMN IF NOT EXISTS done BOOLEAN NOT NULL DEFAULT FALSE;`
+	return p.pg.Exec(ctx, addDoneCol)
 }
 
 func (p *PostgresStore) List(ctx context.Context) ([]Item, error) {
-	const q = `SELECT id, title, severity, created_by, EXTRACT(EPOCH FROM created_at)::BIGINT FROM ops_items ORDER BY id DESC LIMIT 100;`
+	const q = `
+SELECT id, title, severity, CASE WHEN done THEN '1' ELSE '0' END, created_by, EXTRACT(EPOCH FROM created_at)::BIGINT
+FROM ops_items
+ORDER BY done ASC, id DESC
+LIMIT 100;`
 	rows, err := p.pg.Query(ctx, q)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]Item, 0, len(rows))
 	for _, r := range rows {
-		if len(r) < 5 {
+		if len(r) < 6 {
 			continue
 		}
 		id, _ := strconv.ParseInt(r[0], 10, 64)
-		sec, _ := strconv.ParseInt(r[4], 10, 64)
+		sec, _ := strconv.ParseInt(r[5], 10, 64)
 		out = append(out, Item{
 			ID:        id,
 			Title:     r[1],
 			Severity:  r[2],
-			CreatedBy: r[3],
+			Done:      r[3] == "1",
+			CreatedBy: r[4],
 			CreatedAt: time.Unix(sec, 0).UTC(),
 		})
 	}
@@ -157,7 +199,7 @@ func (p *PostgresStore) List(ctx context.Context) ([]Item, error) {
 
 func (p *PostgresStore) Create(ctx context.Context, title, severity, podName string) (Item, error) {
 	q := fmt.Sprintf(
-		"INSERT INTO ops_items (title, severity, created_by) VALUES (%s, %s, %s) RETURNING id, EXTRACT(EPOCH FROM created_at)::BIGINT;",
+		"INSERT INTO ops_items (title, severity, done, created_by) VALUES (%s, %s, FALSE, %s) RETURNING id, EXTRACT(EPOCH FROM created_at)::BIGINT;",
 		pgwire.QuoteLiteral(title),
 		pgwire.QuoteLiteral(severity),
 		pgwire.QuoteLiteral(podName),
@@ -175,7 +217,41 @@ func (p *PostgresStore) Create(ctx context.Context, title, severity, podName str
 		ID:        id,
 		Title:     title,
 		Severity:  severity,
+		Done:      false,
 		CreatedBy: podName,
+		CreatedAt: time.Unix(sec, 0).UTC(),
+	}, nil
+}
+
+func (p *PostgresStore) UpdateDone(ctx context.Context, id int64, done *bool) (Item, error) {
+	expr := "NOT done"
+	if done != nil {
+		if *done {
+			expr = "TRUE"
+		} else {
+			expr = "FALSE"
+		}
+	}
+	q := fmt.Sprintf(
+		"UPDATE ops_items SET done = %s WHERE id = %d RETURNING id, title, severity, CASE WHEN done THEN '1' ELSE '0' END, created_by, EXTRACT(EPOCH FROM created_at)::BIGINT;",
+		expr, id,
+	)
+	rows, err := p.pg.Query(ctx, q)
+	if err != nil {
+		return Item{}, err
+	}
+	if len(rows) == 0 || len(rows[0]) < 6 {
+		return Item{}, ErrNotFound
+	}
+	r := rows[0]
+	retID, _ := strconv.ParseInt(r[0], 10, 64)
+	sec, _ := strconv.ParseInt(r[5], 10, 64)
+	return Item{
+		ID:        retID,
+		Title:     r[1],
+		Severity:  r[2],
+		Done:      r[3] == "1",
+		CreatedBy: r[4],
 		CreatedAt: time.Unix(sec, 0).UTC(),
 	}, nil
 }
