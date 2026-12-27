@@ -15,10 +15,13 @@ func TestMemoryStoreConcurrent(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			it, err := s.Create(ctx, "deploy release", "info", "test-pod-1")
+			it, err := s.Create(ctx, "kerjakan modul praktikum", "info", "test-pod-1")
 			if err != nil {
 				t.Errorf("create: %v", err)
 				return
+			}
+			if _, err := s.UpdateDone(ctx, it.ID, nil); err != nil {
+				t.Errorf("toggle done: %v", err)
 			}
 			_, _ = s.List(ctx)
 			_ = s.Delete(ctx, it.ID)

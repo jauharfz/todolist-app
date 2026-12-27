@@ -1,261 +1,1211 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpsBoard — Kubernetes Release & Incident Log</title>
+  <!-- engine: OpsBoard/CatatanTugas compatible -->
+  <title>Catatan Tugas — Buku Indeks &amp; Daftar Kerja</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --panel: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --ok: #22c55e;
-      --warn: #f59e0b;
-      --crit: #ef4444;
+      --bg-desk: #e8e1d3;
+      --paper: #faf6ee;
+      --paper-tint: #f1eadc;
+      --ink: #181715;
+      --graphite: #6b655c;
+      --faint: #cfc7b8;
+      --rule-line: rgba(24, 23, 21, 0.065);
+      --margin-red: rgba(201, 56, 36, 0.34);
+      --vermilion: #c93824;
+      --vermilion-wash: rgba(201, 56, 36, 0.09);
+      --cobalt: #1b4965;
+      --cobalt-wash: rgba(27, 73, 101, 0.09);
+      --olive: #265c3b;
+      --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+      --font-sans: "Inter", "Helvetica Neue", "Liberation Sans", Arial, sans-serif;
+      --font-mono: "JetBrains Mono", "IBM Plex Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
+
     * { box-sizing: border-box; }
-    body {
+
+    html, body {
       margin: 0;
-      padding: 24px 16px;
-      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
-      background: var(--bg);
-      color: var(--text);
+      padding: 0;
+      background-color: var(--bg-desk);
+      background-image:
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      color: var(--ink);
+      font-family: var(--font-sans);
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
-    .wrap { max-width: 920px; margin: 0 auto; }
-    header {
+
+    .desk {
+      max-width: 1060px;
+      margin: 28px auto 56px;
+      padding: 0 18px;
+    }
+
+    /* Main Archival Sheet */
+    .sheet-frame {
+      background: var(--paper);
+      border: 1.5px solid var(--ink);
+      box-shadow: 7px 7px 0 var(--ink);
+      position: relative;
+    }
+
+    /* Top Binder Punch Holes */
+    .binder-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 22px;
+      border-bottom: 1px solid var(--ink);
+      background: var(--paper-tint);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--graphite);
+    }
+
+    .punch-group {
+      display: flex;
+      gap: 14px;
+      align-items: center;
+    }
+
+    .punch-hole {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--bg-desk);
+      border: 1px solid var(--ink);
+      box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.22);
+    }
+
+    /* Masthead */
+    .masthead {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 20px;
+      align-items: start;
+      padding: 24px 26px 20px;
+      border-bottom: 2px solid var(--ink);
+    }
+
+    .kicker {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--graphite);
+      margin-bottom: 4px;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(2rem, 4vw, 2.75rem);
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+      margin: 0;
+    }
+
+    h1 .dot {
+      color: var(--vermilion);
+    }
+
+    .subtitle {
+      font-family: var(--font-serif);
+      font-style: italic;
+      color: var(--graphite);
+      font-size: 1rem;
+      margin-top: 6px;
+    }
+
+    /* Perforated Library / Replica Colophon Slip */
+    .colophon-slip {
+      background: var(--paper-tint);
+      border: 1px dashed var(--ink);
+      padding: 10px 14px;
+      min-width: 248px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      line-height: 1.65;
+      position: relative;
+    }
+
+    .colophon-title {
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border-bottom: 1px solid var(--faint);
+      padding-bottom: 3px;
+      margin-bottom: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .slip-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .slip-key {
+      color: var(--graphite);
+    }
+
+    .slip-val {
+      font-weight: 600;
+      text-align: right;
+      word-break: break-all;
+      transition: background-color 0.35s ease;
+      padding: 0 3px;
+    }
+
+    .slip-val.flash {
+      background-color: #fde047;
+    }
+
+    .status-live { color: var(--olive); }
+    .status-down { color: var(--vermilion); }
+
+    /* Asymmetric Two-Column Body */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 276px;
+    }
+
+    /* Left Ruled Notebook Ledger */
+    .ledger {
+      position: relative;
+      border-right: 1.5px solid var(--ink);
+      background-image:
+        linear-gradient(90deg,
+          transparent 49px,
+          var(--margin-red) 49px,
+          var(--margin-red) 50px,
+          transparent 50px,
+          transparent 53px,
+          var(--margin-red) 53px,
+          var(--margin-red) 54px,
+          transparent 54px),
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 39px,
+          var(--rule-line) 39px,
+          var(--rule-line) 40px
+        );
+      min-height: 470px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Composer Form */
+    .composer {
+      padding: 18px 22px 18px 68px;
+      border-bottom: 1.5px solid var(--ink);
+      background: rgba(250, 246, 238, 0.9);
+      position: relative;
+    }
+
+    .composer-gutter {
+      position: absolute;
+      left: 0;
+      top: 22px;
+      width: 49px;
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--vermilion);
+      letter-spacing: 0.04em;
+    }
+
+    .input-line {
+      display: flex;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    #title-input {
+      flex: 1 1 auto;
+      font-family: var(--font-sans);
+      font-size: 0.98rem;
+      color: var(--ink);
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid var(--ink);
+      padding: 6px 4px;
+      outline: none;
+      border-radius: 0;
+    }
+
+    #title-input::placeholder {
+      color: #8f887d;
+      font-style: italic;
+    }
+
+    #title-input:focus {
+      border-bottom-color: var(--vermilion);
+      background: rgba(201, 56, 36, 0.03);
+    }
+
+    .composer-controls {
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 20px;
+      gap: 10px;
+      margin-top: 12px;
     }
-    h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.02em; }
-    .sub { color: var(--muted); font-size: 0.9rem; }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
-      margin-bottom: 20px;
+
+    .stamp-picker {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
     }
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 14px;
+
+    .stamp-label-prefix {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      color: var(--graphite);
+      margin-right: 4px;
     }
-    .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
-    .val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.98rem; margin-top: 4px; word-break: break-all; }
-    .ok-dot { color: var(--ok); font-weight: 600; }
-    .err-dot { color: var(--crit); font-weight: 600; }
-    form {
+
+    .stamp-radio {
+      position: relative;
+    }
+
+    .stamp-radio input {
+      position: absolute;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .stamp-radio span {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 3px 9px;
+      border: 1.5px solid var(--faint);
+      color: var(--graphite);
+      cursor: pointer;
+      user-select: none;
+      transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .stamp-radio input[value="info"]:checked + span {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .stamp-radio input[value="warning"]:checked + span {
+      border-color: var(--cobalt);
+      background: var(--cobalt);
+      color: var(--paper);
+    }
+
+    .stamp-radio input[value="critical"]:checked + span {
+      border-color: var(--vermilion);
+      background: var(--vermilion);
+      color: var(--paper);
+    }
+
+    .btn-ink {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      padding: 8px 16px;
+      background: var(--ink);
+      color: var(--paper);
+      border: 1.5px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--vermilion);
+      cursor: pointer;
+      transition: transform 0.07s ease, box-shadow 0.07s ease;
+    }
+
+    .btn-ink:hover {
+      background: #2b2926;
+    }
+
+    .btn-ink:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--vermilion);
+    }
+
+    /* Filter & Search Bar */
+    .filter-strip {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 14px;
-      margin-bottom: 20px;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 22px 8px 68px;
+      border-bottom: 1px solid var(--ink);
+      background: var(--paper-tint);
     }
-    input, select, button {
-      font: inherit;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      padding: 8px 12px;
-      background: #0b1120;
-      color: var(--text);
+
+    .filter-tabs {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
     }
-    input { flex: 1 1 260px; }
-    button {
+
+    .tab-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--graphite);
+      padding: 3px 8px;
       cursor: pointer;
-      background: var(--accent);
-      color: #082f49;
-      font-weight: 600;
-      border: none;
     }
-    button.secondary { background: #334155; color: var(--text); font-weight: 500; }
-    button.danger { background: #7f1d1d; color: #fecaca; font-weight: 500; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      overflow: hidden;
+
+    .tab-btn:hover {
+      color: var(--ink);
+      border-color: var(--faint);
     }
-    th, td {
-      text-align: left;
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--border);
-      font-size: 0.9rem;
+
+    .tab-btn.active {
+      background: var(--paper);
+      border-color: var(--ink);
+      color: var(--ink);
+      font-weight: 700;
     }
-    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
-    .badge {
+
+    #search-input {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      background: var(--paper);
+      border: 1px solid var(--ink);
+      padding: 3px 8px;
+      color: var(--ink);
+      width: 165px;
+      outline: none;
+    }
+
+    /* Ruled Task List */
+    .task-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      flex: 1 1 auto;
+    }
+
+    .task-row {
+      position: relative;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 22px 12px 68px;
+      border-bottom: 1px dashed var(--faint);
+      transition: background-color 0.12s ease;
+    }
+
+    .task-row:hover {
+      background-color: rgba(24, 23, 21, 0.024);
+    }
+
+    .row-idx {
+      position: absolute;
+      left: 0;
+      top: 14px;
+      width: 48px;
+      text-align: right;
+      padding-right: 9px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--graphite);
+      user-select: none;
+    }
+
+    .task-main {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    /* Mechanical Ink Checkbox */
+    .check-box {
+      width: 20px;
+      height: 20px;
+      min-width: 20px;
+      margin-top: 2px;
+      border: 1.5px solid var(--ink);
+      background: var(--paper);
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 2px 2px 0 rgba(24, 23, 21, 0.18);
+      transition: transform 0.07s ease, background-color 0.12s ease;
+    }
+
+    .check-box:hover {
+      border-color: var(--vermilion);
+    }
+
+    .check-box:active {
+      transform: translate(1px, 1px);
+    }
+
+    .check-box svg {
+      width: 14px;
+      height: 14px;
+      stroke: var(--vermilion);
+      stroke-width: 2.6;
+      fill: none;
+      stroke-linecap: square;
+      opacity: 0;
+      transform: scale(0.7);
+      transition: opacity 0.12s ease, transform 0.12s ease;
+    }
+
+    .task-row.is-done .check-box {
+      background: var(--paper-tint);
+    }
+
+    .task-row.is-done .check-box svg {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .task-content {
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+
+    .task-title-line {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 9px;
+    }
+
+    .task-title {
+      font-size: 0.98rem;
+      font-weight: 500;
+      color: var(--ink);
+      word-break: break-word;
+    }
+
+    .task-row.is-done .task-title {
+      color: var(--graphite);
+      text-decoration: line-through;
+      text-decoration-color: var(--vermilion);
+      text-decoration-thickness: 2px;
+    }
+
+    /* Rubber Stamp Priority Badges */
+    .stamp-tag {
       display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.75rem;
-      font-weight: 600;
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 1px 6px;
+      border: 1px solid var(--ink);
+      line-height: 1.35;
+    }
+
+    .tag-info {
+      color: var(--graphite);
+      border-color: #9e9689;
+    }
+
+    .tag-warning {
+      color: var(--cobalt);
+      border-color: var(--cobalt);
+      background: var(--cobalt-wash);
+      transform: rotate(0.7deg);
+    }
+
+    .tag-critical {
+      color: var(--vermilion);
+      border-color: var(--vermilion);
+      background: var(--vermilion-wash);
+      transform: rotate(-1.1deg);
+    }
+
+    .task-meta {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--graphite);
+      margin-top: 3px;
+    }
+
+    .del-btn {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--graphite);
+      padding: 3px 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .del-btn:hover {
+      color: var(--vermilion);
+      border-color: var(--vermilion);
+      background: var(--vermilion-wash);
+    }
+
+    .empty-sheet {
+      padding: 54px 24px 54px 68px;
+      color: var(--graphite);
+    }
+
+    .empty-box {
+      border: 1px dashed var(--graphite);
+      padding: 18px 20px;
+      max-width: 440px;
+      background: rgba(241, 234, 220, 0.45);
+    }
+
+    .empty-box strong {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-bottom: 4px;
+    }
+
+    /* Right Margin Rail */
+    .rail {
+      background: var(--paper-tint);
+      padding: 20px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 22px;
+    }
+
+    .rail-section-title {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--graphite);
+      border-bottom: 1.5px solid var(--ink);
+      padding-bottom: 5px;
+      margin-bottom: 12px;
+    }
+
+    .tally-hero {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .tally-fraction {
+      font-family: var(--font-serif);
+      font-size: 2.2rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .tally-caption {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--graphite);
       text-transform: uppercase;
     }
-    .sev-info { background: #0c4a6e; color: #bae6fd; }
-    .sev-warning { background: #78350f; color: #fde68a; }
-    .sev-critical { background: #7f1d1d; color: #fecaca; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; color: var(--muted); }
-    .toolbar {
+
+    /* Segmented Ruler Progress Bar */
+    .ruler-track {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 3px;
+      padding: 4px;
+      border: 1px solid var(--ink);
+      background: var(--paper);
+      margin-bottom: 16px;
+    }
+
+    .ruler-seg {
+      height: 10px;
+      background: #e3dccf;
+      transition: background-color 0.2s ease;
+    }
+
+    .ruler-seg.filled {
+      background: var(--ink);
+    }
+
+    .ruler-seg.filled.all-clear {
+      background: var(--olive);
+    }
+
+    .breakdown-list {
+      list-style: none;
+      padding: 0;
+      margin: 0 0 16px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .breakdown-list li {
+      display: flex;
+      justify-content: space-between;
+      padding: 5px 0;
+      border-bottom: 1px dashed var(--faint);
+    }
+
+    .btn-ghost {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 7px 10px;
+      background: var(--paper);
+      color: var(--ink);
+      border: 1px solid var(--ink);
+      cursor: pointer;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .btn-ghost:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .shortcut-note {
+      margin-top: 12px;
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--graphite);
+      line-height: 1.55;
+    }
+
+    kbd {
+      border: 1px solid var(--ink);
+      background: var(--paper);
+      padding: 0 4px;
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+    }
+
+    /* Discreet Collapsible Cluster & Observability Bench */
+    details.ops-bench {
+      border: 1px solid var(--ink);
+      background: var(--paper);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+
+    details.ops-bench summary {
+      padding: 8px 10px;
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+    }
+
+    details.ops-bench summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.ops-bench[open] summary {
+      border-bottom: 1px solid var(--ink);
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .bench-body {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .bench-stat {
+      color: var(--graphite);
+      font-size: 0.7rem;
+      padding-bottom: 5px;
+      border-bottom: 1px dashed var(--faint);
+    }
+
+    .btn-warn-ink {
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 6px 8px;
+      background: var(--vermilion-wash);
+      color: var(--vermilion);
+      border: 1px solid var(--vermilion);
+      cursor: pointer;
+    }
+
+    .btn-warn-ink:hover {
+      background: var(--vermilion);
+      color: var(--paper);
+    }
+
+    .raw-links {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      align-items: center;
-      justify-content: space-between;
-      margin-top: 20px;
-      padding: 12px 14px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 8px;
+      padding-top: 4px;
     }
-    a { color: var(--accent); text-decoration: none; font-size: 0.88rem; margin-right: 12px; }
-    #toast { color: var(--muted); font-size: 0.85rem; }
+
+    .raw-links a {
+      color: var(--cobalt);
+      text-decoration: underline;
+      font-size: 0.69rem;
+    }
+
+    /* Footer Tape */
+    .footer-tape {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 22px;
+      border-top: 1.5px solid var(--ink);
+      background: var(--ink);
+      color: var(--paper);
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+    }
+
+    #toast {
+      color: #facc15;
+    }
+
+    @media (max-width: 820px) {
+      .masthead {
+        grid-template-columns: 1fr;
+      }
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .ledger {
+        border-right: none;
+        border-bottom: 1.5px solid var(--ink);
+        min-height: 340px;
+      }
+      .composer, .filter-strip, .task-row, .empty-sheet {
+        padding-left: 58px;
+      }
+      .input-line {
+        flex-direction: column;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <header>
-      <div>
-        <h1>OpsBoard — Kubernetes Release &amp; Incident Tracker</h1>
-        <div class="sub">End-to-End DevOps Workload (K3s + Ingress-Nginx + PostgreSQL StatefulSet + Prometheus)</div>
+  <main class="desk">
+    <div class="sheet-frame">
+      <div class="binder-bar">
+        <div class="punch-group" aria-hidden="true">
+          <span class="punch-hole"></span>
+          <span class="punch-hole"></span>
+          <span class="punch-hole"></span>
+        </div>
+        <span id="today-stamp">BUKU INDEKS TUGAS</span>
+        <span>FORMULIR NO. 04-A</span>
       </div>
-      <button class="secondary" type="button" id="refresh-btn">Refresh Pod / State</button>
-    </header>
 
-    <section class="grid">
-      <div class="card">
-        <div class="label">Serving Pod (HOSTNAME)</div>
-        <div class="val" id="pod-name">loading...</div>
-      </div>
-      <div class="card">
-        <div class="label">Release Version</div>
-        <div class="val" id="app-version">-</div>
-      </div>
-      <div class="card">
-        <div class="label">Storage Backend</div>
-        <div class="val" id="db-status">-</div>
-      </div>
-      <div class="card">
-        <div class="label">Runtime &amp; Uptime</div>
-        <div class="val" id="runtime-info">-</div>
-      </div>
-    </section>
+      <header class="masthead">
+        <div>
+          <div class="kicker">LEMBAR KERJA MAHASISWA // DAFTAR TUGAS &amp; TENGGAT</div>
+          <h1>Catatan Tugas<span class="dot">.</span></h1>
+          <div class="subtitle">Arsip pekerjaan harian, target praktikum, dan tenggat kelompok.</div>
+        </div>
 
-    <form id="item-form">
-      <input type="text" id="title-input" placeholder="Log a deployment event or incident note..." maxlength="200" required>
-      <select id="severity-input">
-        <option value="info">INFO</option>
-        <option value="warning">WARNING</option>
-        <option value="critical">CRITICAL</option>
-      </select>
-      <button type="submit">Record Event</button>
-    </form>
+        <aside class="colophon-slip" aria-label="Stempel Server">
+          <div class="colophon-title">
+            <span>STEMPEL NODE</span>
+            <span id="env-pill">PROD</span>
+          </div>
+          <div class="slip-row">
+            <span class="slip-key">REPLIKA</span>
+            <span class="slip-val" id="pod-name">memuat...</span>
+          </div>
+          <div class="slip-row">
+            <span class="slip-key">RILIS</span>
+            <span class="slip-val" id="app-version">-</span>
+          </div>
+          <div class="slip-row">
+            <span class="slip-key">BASIS DATA</span>
+            <span class="slip-val" id="db-status">-</span>
+          </div>
+        </aside>
+      </header>
 
-    <table>
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Severity</th>
-          <th>Event / Note</th>
-          <th>Recorded By Pod</th>
-          <th>UTC Time</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody id="items-body">
-        <tr><td colspan="6" class="mono">Loading events...</td></tr>
-      </tbody>
-    </table>
+      <div class="workspace">
+        <!-- Left Column: Ruled Task Sheet -->
+        <section class="ledger" aria-label="Daftar Tugas">
+          <form class="composer" id="item-form">
+            <span class="composer-gutter">BARU</span>
+            <div class="input-line">
+              <input
+                type="text"
+                id="title-input"
+                placeholder="Tulis tugas baru (mis. Revisi laporan akhir Bab 4)..."
+                maxlength="200"
+                autocomplete="off"
+                required
+              >
+              <button class="btn-ink" type="submit">+ Catat</button>
+            </div>
+            <div class="composer-controls">
+              <div class="stamp-picker" role="radiogroup" aria-label="Tingkat Prioritas">
+                <span class="stamp-label-prefix">Label:</span>
+                <label class="stamp-radio">
+                  <input type="radio" name="severity" value="info" checked>
+                  <span>Biasa</span>
+                </label>
+                <label class="stamp-radio">
+                  <input type="radio" name="severity" value="warning">
+                  <span>Penting</span>
+                </label>
+                <label class="stamp-radio">
+                  <input type="radio" name="severity" value="critical">
+                  <span>Deadline</span>
+                </label>
+              </div>
+            </div>
+          </form>
 
-    <div class="toolbar">
-      <div>
-        <a href="/healthz" target="_blank">/healthz</a>
-        <a href="/api/v1/status" target="_blank">/api/v1/status</a>
-        <a href="/metrics" target="_blank">/metrics (Prometheus)</a>
+          <div class="filter-strip">
+            <div class="filter-tabs" role="tablist">
+              <button type="button" class="tab-btn active" data-filter="all" id="tab-all">Semua [0]</button>
+              <button type="button" class="tab-btn" data-filter="active" id="tab-active">Aktif [0]</button>
+              <button type="button" class="tab-btn" data-filter="done" id="tab-done">Selesai [0]</button>
+              <button type="button" class="tab-btn" data-filter="critical" id="tab-critical">Deadline [0]</button>
+            </div>
+            <input type="search" id="search-input" placeholder="Cari catatan..." aria-label="Cari catatan">
+          </div>
+
+          <ul class="task-list" id="task-list">
+            <li class="empty-sheet">Memuat lembar tugas...</li>
+          </ul>
+        </section>
+
+        <!-- Right Column: Margin Tally & Collapsible Diagnostics -->
+        <aside class="rail">
+          <div>
+            <div class="rail-section-title">Rekapitulasi Lembar</div>
+            <div class="tally-hero">
+              <div class="tally-fraction" id="tally-ratio">0 / 0</div>
+              <div class="tally-caption" id="tally-percent">0% TUNTAS</div>
+            </div>
+
+            <div class="ruler-track" id="ruler-track" aria-hidden="true">
+              <span class="ruler-seg"></span><span class="ruler-seg"></span>
+              <span class="ruler-seg"></span><span class="ruler-seg"></span>
+              <span class="ruler-seg"></span><span class="ruler-seg"></span>
+              <span class="ruler-seg"></span><span class="ruler-seg"></span>
+              <span class="ruler-seg"></span><span class="ruler-seg"></span>
+            </div>
+
+            <ul class="breakdown-list">
+              <li><span>Belum Selesai</span><strong id="count-open">0</strong></li>
+              <li><span>Deadline Mendesak</span><strong id="count-crit">0</strong></li>
+              <li><span>Prioritas Penting</span><strong id="count-warn">0</strong></li>
+              <li><span>Rutin / Biasa</span><strong id="count-info">0</strong></li>
+            </ul>
+
+            <button type="button" class="btn-ghost" id="clear-done-btn" disabled>
+              Arsipkan / Hapus Selesai
+            </button>
+
+            <div class="shortcut-note">
+              Pintasan meja: tekan <kbd>/</kbd> untuk langsung menulis tugas baru, <kbd>Enter</kbd> untuk menyimpan.
+            </div>
+          </div>
+
+          <details class="ops-bench">
+            <summary>
+              <span>Diagnostik Cluster</span>
+              <span>[ + ]</span>
+            </summary>
+            <div class="bench-body">
+              <div class="bench-stat" id="runtime-info">goroutines: - | uptime: -</div>
+              <button type="button" class="btn-ghost" id="refresh-btn">Segarkan / Cek Replika</button>
+              <button type="button" class="btn-ghost" id="slow-btn">Uji Latensi (+350ms)</button>
+              <button type="button" class="btn-warn-ink" id="err-btn">Simulasi HTTP 500</button>
+              <div class="raw-links">
+                <a href="/healthz" target="_blank" rel="noopener">/healthz</a>
+                <a href="/api/v1/status" target="_blank" rel="noopener">/status</a>
+                <a href="/metrics" target="_blank" rel="noopener">/metrics</a>
+              </div>
+            </div>
+          </details>
+        </aside>
       </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <span id="toast"></span>
-        <button class="secondary" type="button" id="slow-btn">Simulate 350ms Latency</button>
-        <button class="danger" type="button" id="err-btn">Simulate HTTP 500</button>
-      </div>
+
+      <footer class="footer-tape">
+        <span>CATATAN TUGAS // SINKRONISASI OTOMATIS KE BASIS DATA</span>
+        <span id="toast">Siap mencatat.</span>
+      </footer>
     </div>
-  </div>
+  </main>
 
   <script>
-    const toast = document.getElementById('toast');
+    const PRIORITY_LABEL = {
+      info: 'BIASA',
+      warning: 'PENTING',
+      critical: 'DEADLINE'
+    };
+
+    let allItems = [];
+    let currentFilter = 'all';
+    let searchQuery = '';
+    let lastPod = '';
+
+    const toastEl = document.getElementById('toast');
     function showToast(msg) {
-      toast.textContent = msg;
-      setTimeout(() => { if (toast.textContent === msg) toast.textContent = ''; }, 4000);
+      toastEl.textContent = msg;
     }
 
+    // Format today's date in Indonesian editorial header style
+    (function renderTodayStamp() {
+      const days = ['MINGGU', 'SENIN', 'SELASA', 'RABU', 'KAMIS', 'JUMAT', 'SABTU'];
+      const months = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGU', 'SEP', 'OKT', 'NOV', 'DES'];
+      const now = new Date();
+      document.getElementById('today-stamp').textContent =
+        days[now.getDay()] + ' · ' + String(now.getDate()).padStart(2, '0') + ' ' +
+        months[now.getMonth()] + ' ' + now.getFullYear();
+    })();
+
     async function loadStatus() {
-      const res = await fetch('/api/v1/status');
-      const d = await res.json();
-      document.getElementById('pod-name').textContent = d.pod;
-      document.getElementById('app-version').textContent = d.version + ' (' + d.environment + ')';
-      const dbEl = document.getElementById('db-status');
-      dbEl.textContent = d.storage_backend + (d.db_up ? ' (OK)' : ' (DOWN)');
-      dbEl.className = 'val ' + (d.db_up ? 'ok-dot' : 'err-dot');
-      document.getElementById('runtime-info').textContent = d.goroutines + ' goroutines | ' + d.uptime_seconds + 's';
+      try {
+        const res = await fetch('/api/v1/status');
+        const d = await res.json();
+        const podEl = document.getElementById('pod-name');
+        if (lastPod && lastPod !== d.pod) {
+          podEl.classList.remove('flash');
+          void podEl.offsetWidth;
+          podEl.classList.add('flash');
+        }
+        lastPod = d.pod;
+        podEl.textContent = d.pod;
+
+        document.getElementById('app-version').textContent = d.version;
+        document.getElementById('env-pill').textContent = String(d.environment || 'prod').toUpperCase();
+
+        const dbEl = document.getElementById('db-status');
+        dbEl.textContent = String(d.storage_backend).toUpperCase() + (d.db_up ? ' · AKTIF' : ' · PUTUS');
+        dbEl.className = 'slip-val ' + (d.db_up ? 'status-live' : 'status-down');
+
+        document.getElementById('runtime-info').textContent =
+          d.goroutines + ' goroutines · uptime ' + d.uptime_seconds + 's';
+      } catch (_) {
+        showToast('Gagal memuat status node.');
+      }
+    }
+
+    function updateTallyAndTabs() {
+      const total = allItems.length;
+      const doneCount = allItems.filter(i => i.done).length;
+      const openItems = allItems.filter(i => !i.done);
+      const critOpen = openItems.filter(i => i.severity === 'critical').length;
+      const warnOpen = openItems.filter(i => i.severity === 'warning').length;
+      const infoOpen = openItems.filter(i => i.severity === 'info').length;
+
+      document.getElementById('tab-all').textContent = 'Semua [' + total + ']';
+      document.getElementById('tab-active').textContent = 'Aktif [' + openItems.length + ']';
+      document.getElementById('tab-done').textContent = 'Selesai [' + doneCount + ']';
+      document.getElementById('tab-critical').textContent = 'Deadline [' + critOpen + ']';
+
+      document.getElementById('tally-ratio').textContent = doneCount + ' / ' + total;
+      const pct = total === 0 ? 0 : Math.round((doneCount / total) * 100);
+      document.getElementById('tally-percent').textContent = pct + '% TUNTAS';
+
+      document.getElementById('count-open').textContent = String(openItems.length);
+      document.getElementById('count-crit').textContent = String(critOpen);
+      document.getElementById('count-warn').textContent = String(warnOpen);
+      document.getElementById('count-info').textContent = String(infoOpen);
+
+      const filledSegs = total === 0 ? 0 : Math.round((doneCount / total) * 10);
+      const segs = document.querySelectorAll('#ruler-track .ruler-seg');
+      segs.forEach((seg, idx) => {
+        seg.className = 'ruler-seg' +
+          (idx < filledSegs ? ' filled' + (filledSegs === 10 ? ' all-clear' : '') : '');
+      });
+
+      document.getElementById('clear-done-btn').disabled = doneCount === 0;
+    }
+
+    function createCheckSVG() {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 16 16');
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', 'M2.5 8.5 L6.2 12.2 L13.5 3.5');
+      svg.appendChild(path);
+      return svg;
+    }
+
+    function formatClock(iso) {
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return '-';
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mm = String(d.getMinutes()).padStart(2, '0');
+      return d.getDate() + ' ' + months[d.getMonth()] + ' ' + hh + ':' + mm;
+    }
+
+    function renderTasks() {
+      updateTallyAndTabs();
+      const listEl = document.getElementById('task-list');
+      listEl.innerHTML = '';
+
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = allItems.filter(it => {
+        if (currentFilter === 'active' && it.done) return false;
+        if (currentFilter === 'done' && !it.done) return false;
+        if (currentFilter === 'critical' && (it.severity !== 'critical' || it.done)) return false;
+        if (q && !String(it.title).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'empty-sheet';
+        const box = document.createElement('div');
+        box.className = 'empty-box';
+        const strong = document.createElement('strong');
+        strong.textContent = allItems.length === 0
+          ? 'Lembar Tugas Masih Kosong'
+          : 'Tidak Ada Catatan Pada Filter Ini';
+        const span = document.createElement('span');
+        span.textContent = allItems.length === 0
+          ? 'Ketik tugas kuliah atau agenda kelompok pada baris di atas untuk mulai mencatat.'
+          : 'Coba ubah tab filter atau kata kunci pencarian.';
+        box.append(strong, span);
+        li.appendChild(box);
+        listEl.appendChild(li);
+        return;
+      }
+
+      filtered.forEach((it, index) => {
+        const li = document.createElement('li');
+        li.className = 'task-row' + (it.done ? ' is-done' : '');
+
+        const idxSpan = document.createElement('span');
+        idxSpan.className = 'row-idx';
+        idxSpan.textContent = String(index + 1).padStart(2, '0');
+
+        const mainDiv = document.createElement('div');
+        mainDiv.className = 'task-main';
+
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.className = 'check-box';
+        checkBtn.setAttribute('aria-label', it.done ? 'Tandai belum selesai' : 'Tandai selesai');
+        checkBtn.setAttribute('aria-pressed', String(Boolean(it.done)));
+        checkBtn.appendChild(createCheckSVG());
+        checkBtn.onclick = () => toggleTaskDone(it);
+
+        const contentDiv = document.createElement('div');
+        contentDiv.className = 'task-content';
+
+        const titleLine = document.createElement('div');
+        titleLine.className = 'task-title-line';
+
+        const titleSpan = document.createElement('span');
+        titleSpan.className = 'task-title';
+        titleSpan.textContent = it.title;
+
+        const sevKey = PRIORITY_LABEL[it.severity] ? it.severity : 'info';
+        const tagSpan = document.createElement('span');
+        tagSpan.className = 'stamp-tag tag-' + sevKey;
+        tagSpan.textContent = PRIORITY_LABEL[sevKey];
+
+        titleLine.append(titleSpan, tagSpan);
+
+        const metaDiv = document.createElement('div');
+        metaDiv.className = 'task-meta';
+        metaDiv.textContent = '#' + it.id + ' · ' + formatClock(it.created_at) + ' · node ' + it.created_by;
+
+        contentDiv.append(titleLine, metaDiv);
+        mainDiv.append(checkBtn, contentDiv);
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'del-btn';
+        delBtn.textContent = '× Hapus';
+        delBtn.onclick = () => deleteTask(it.id);
+
+        li.append(idxSpan, mainDiv, delBtn);
+        listEl.appendChild(li);
+      });
     }
 
     async function loadItems() {
-      const res = await fetch('/api/v1/items');
-      const items = await res.json();
-      const tbody = document.getElementById('items-body');
-      tbody.innerHTML = '';
-      if (!items || items.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="mono">No events recorded yet.</td></tr>';
-        return;
+      try {
+        const res = await fetch('/api/v1/items');
+        const data = await res.json();
+        allItems = Array.isArray(data) ? data : [];
+        renderTasks();
+      } catch (_) {
+        showToast('Gagal mengambil daftar tugas.');
       }
-      for (const it of items) {
-        const tr = document.createElement('tr');
-        const tdId = document.createElement('td');
-        tdId.className = 'mono';
-        tdId.textContent = '#' + it.id;
+    }
 
-        const tdSev = document.createElement('td');
-        const badge = document.createElement('span');
-        badge.className = 'badge sev-' + it.severity;
-        badge.textContent = it.severity;
-        tdSev.appendChild(badge);
+    async function toggleTaskDone(item) {
+      const nextDone = !item.done;
+      const res = await fetch('/api/v1/items/' + item.id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ done: nextDone })
+      });
+      if (res.ok) {
+        const servedBy = res.headers.get('X-Served-By') || '';
+        showToast((nextDone ? 'Tugas #' + item.id + ' selesai' : 'Tugas #' + item.id + ' dibuka kembali') +
+          (servedBy ? ' · via ' + servedBy : ''));
+        await refreshAll();
+      }
+    }
 
-        const tdTitle = document.createElement('td');
-        tdTitle.textContent = it.title;
-
-        const tdPod = document.createElement('td');
-        tdPod.className = 'mono';
-        tdPod.textContent = it.created_by;
-
-        const tdTime = document.createElement('td');
-        tdTime.className = 'mono';
-        tdTime.textContent = new Date(it.created_at).toISOString().replace('T', ' ').slice(0, 19);
-
-        const tdAct = document.createElement('td');
-        const delBtn = document.createElement('button');
-        delBtn.className = 'secondary';
-        delBtn.style.padding = '4px 8px';
-        delBtn.style.fontSize = '0.78rem';
-        delBtn.textContent = 'Delete';
-        delBtn.onclick = async () => {
-          await fetch('/api/v1/items/' + it.id, { method: 'DELETE' });
-          await refreshAll();
-        };
-        tdAct.appendChild(delBtn);
-
-        tr.append(tdId, tdSev, tdTitle, tdPod, tdTime, tdAct);
-        tbody.appendChild(tr);
+    async function deleteTask(id) {
+      const res = await fetch('/api/v1/items/' + id, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('Catatan #' + id + ' dihapus.');
+        await refreshAll();
       }
     }
 
@@ -266,31 +1216,72 @@
     document.getElementById('item-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const input = document.getElementById('title-input');
-      const sev = document.getElementById('severity-input').value;
+      const title = input.value.trim();
+      if (!title) return;
+      const checkedRadio = document.querySelector('input[name="severity"]:checked');
+      const sev = checkedRadio ? checkedRadio.value : 'info';
+
       const res = await fetch('/api/v1/items', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: input.value, severity: sev })
+        body: JSON.stringify({ title: title, severity: sev })
       });
       if (res.ok) {
         input.value = '';
-        showToast('Saved via pod ' + (res.headers.get('X-Served-By') || ''));
+        const servedBy = res.headers.get('X-Served-By') || '';
+        showToast('Tersimpan' + (servedBy ? ' lewat replika ' + servedBy : '.'));
         await refreshAll();
       }
     });
 
-    document.getElementById('refresh-btn').onclick = refreshAll;
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter || 'all';
+        renderTasks();
+      });
+    });
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      searchQuery = e.target.value || '';
+      renderTasks();
+    });
+
+    document.getElementById('clear-done-btn').addEventListener('click', async () => {
+      const completed = allItems.filter(i => i.done);
+      if (completed.length === 0) return;
+      await Promise.all(completed.map(i => fetch('/api/v1/items/' + i.id, { method: 'DELETE' })));
+      showToast(completed.length + ' tugas selesai dibersihkan.');
+      await refreshAll();
+    });
+
+    document.getElementById('refresh-btn').onclick = async () => {
+      await refreshAll();
+      showToast('Status disegarkan dari ' + (lastPod || 'node') + '.');
+    };
+
     document.getElementById('slow-btn').onclick = async () => {
       const t0 = performance.now();
-      await fetch('/api/v1/simulate/slow?ms=350');
-      showToast('Latency sample recorded (' + Math.round(performance.now() - t0) + 'ms)');
+      const res = await fetch('/api/v1/simulate/slow?ms=350');
+      const dt = Math.round(performance.now() - t0);
+      showToast('Sampel latensi ' + dt + 'ms tercatat (' + (res.headers.get('X-Served-By') || '') + ')');
       await loadStatus();
     };
+
     document.getElementById('err-btn').onclick = async () => {
       const res = await fetch('/api/v1/simulate/error');
-      showToast('Triggered HTTP ' + res.status + ' (check Prometheus /metrics)');
+      showToast('HTTP ' + res.status + ' dikirim ke metrik Prometheus.');
       await loadStatus();
     };
+
+    // Desk keyboard shortcut: press "/" outside inputs to jump straight to task input
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+        e.preventDefault();
+        document.getElementById('title-input').focus();
+      }
+    });
 
     refreshAll();
   </script>

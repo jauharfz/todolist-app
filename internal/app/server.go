@@ -5,6 +5,7 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"runtime"
@@ -61,6 +62,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/v1/status", s.handleStatus)
 	mux.HandleFunc("GET /api/v1/items", s.handleListItems)
 	mux.HandleFunc("POST /api/v1/items", s.handleCreateItem)
+	mux.HandleFunc("PATCH /api/v1/items/{id}", s.handleUpdateItemDone)
 	mux.HandleFunc("DELETE /api/v1/items/{id}", s.handleDeleteItem)
 	mux.HandleFunc("GET /api/v1/simulate/error", s.handleSimulateError)
 	mux.HandleFunc("GET /api/v1/simulate/slow", s.handleSimulateSlow)
@@ -132,6 +134,7 @@ func (s *Server) handleListItems(w http.ResponseWriter, r *http.Request) {
 type createItemRequest struct {
 	Title    string `json:"title"`
 	Severity string `json:"severity"`
+	Priority string `json:"priority"`
 }
 
 func (s *Server) handleCreateItem(w http.ResponseWriter, r *http.Request) {
@@ -146,11 +149,18 @@ func (s *Server) handleCreateItem(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "title must be 1..200 characters"})
 		return
 	}
-	sev := strings.ToLower(strings.TrimSpace(req.Severity))
-	switch sev {
-	case "info", "warning", "critical":
-	case "":
+	rawLevel := strings.ToLower(strings.TrimSpace(req.Severity))
+	if rawLevel == "" {
+		rawLevel = strings.ToLower(strings.TrimSpace(req.Priority))
+	}
+	var sev string
+	switch rawLevel {
+	case "", "info", "low", "normal", "biasa":
 		sev = "info"
+	case "warning", "medium", "penting":
+		sev = "warning"
+	case "critical", "high", "urgent", "deadline":
+		sev = "critical"
 	default:
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "severity must be info, warning, or critical"})
 		return
@@ -167,6 +177,39 @@ func (s *Server) handleCreateItem(w http.ResponseWriter, r *http.Request) {
 	}
 	s.metrics.IncItemCreate()
 	writeJSON(w, http.StatusCreated, item)
+}
+
+type updateDoneRequest struct {
+	Done *bool `json:"done"`
+}
+
+func (s *Server) handleUpdateItemDone(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id < 1 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid item id"})
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 16*1024)
+	var req updateDoneRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid JSON payload"})
+		return
+	}
+
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	updated, err := s.store.UpdateDone(ctx, id, req.Done)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			writeJSON(w, http.StatusNotFound, map[string]string{"error": "item not found"})
+			return
+		}
+		slog.Error("failed to update item status", "error", err, "id", id)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "failed to update item"})
+		return
+	}
+	writeJSON(w, http.StatusOK, updated)
 }
 
 func (s *Server) handleDeleteItem(w http.ResponseWriter, r *http.Request) {
