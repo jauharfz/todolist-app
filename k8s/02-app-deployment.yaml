@@ -20,6 +20,8 @@ spec:
       labels:
         app: opslop
     spec:
+      imagePullSecrets:
+        - name: ghcr-pull-secret
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
