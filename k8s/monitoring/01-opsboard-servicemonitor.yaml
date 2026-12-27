@@ -1,0 +1,21 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: opsboard-monitor
+  namespace: app-prod
+  labels:
+    # MUST match Prometheus's serviceMonitorSelector:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      # MUST match metadata.labels on Service/opslop-svc:
+      app: opslop
+  namespaceSelector:
+    matchNames:
+      - app-prod
+  endpoints:
+    - port: http          # MUST match Service ports[].name ("http"), NOT integer 8080!
+      path: /metrics
+      interval: 15s
+

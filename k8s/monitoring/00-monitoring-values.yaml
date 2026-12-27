@@ -1,0 +1,103 @@
+# ==============================================================================
+# kube-prometheus-stack values tuned for 8 GiB Host (3.5G CP + 2.0G Worker K3s)
+# ==============================================================================
+
+# 1. Disable standalone K8s control-plane scrapers that K3s embeds in SQLite/k3s binary
+#    (Eliminates 100% of phantom DOWN targets & false-positive alerts on K3s!)
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+# 2. Prometheus Operator memory bounds
+prometheusOperator:
+  resources:
+    requests:
+      cpu: "30m"
+      memory: "64Mi"
+    limits:
+      cpu: "300m"
+      memory: "192Mi"
+
+# 3. Prometheus TSDB tuned for low RAM (2-day / 1GB cap + WAL compression)
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30900
+  prometheusSpec:
+    scrapeInterval: "15s"
+    evaluationInterval: "15s"
+    retention: "2d"
+    retentionSize: "1GB"
+    walCompression: true
+    resources:
+      requests:
+        cpu: "100m"
+        memory: "256Mi"
+      limits:
+        cpu: "750m"
+        memory: "640Mi"
+
+# 4. Alertmanager configured to auto-discover AlertmanagerConfig CRDs across namespaces
+alertmanager:
+  enabled: true
+  alertmanagerSpec:
+    alertmanagerConfigSelector:
+      matchLabels:
+        release: kube-prometheus-stack
+    alertmanagerConfigNamespaceSelector: {}
+    alertmanagerConfigMatcherStrategy:
+      type: None
+    resources:
+      requests:
+        cpu: "20m"
+        memory: "48Mi"
+      limits:
+        cpu: "200m"
+        memory: "128Mi"
+
+# 5. Stateless GitOps Grafana (dashboards loaded from ConfigMaps across all namespaces!)
+#    Note: adminPassword is omitted from Git; Helm generates Secret/kube-prometheus-stack-grafana!
+grafana:
+  persistence:
+    enabled: false
+  service:
+    type: NodePort
+    nodePort: 30300
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      labelValue: "1"
+      searchNamespace: ALL
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "96Mi"
+    limits:
+      cpu: "300m"
+      memory: "256Mi"
+
+# 6. Lightweight bounds on kube-state-metrics and node-exporter DaemonSet
+kube-state-metrics:
+  resources:
+    requests:
+      cpu: "15m"
+      memory: "32Mi"
+    limits:
+      cpu: "150m"
+      memory: "128Mi"
+
+prometheus-node-exporter:
+  resources:
+    requests:
+      cpu: "15m"
+      memory: "24Mi"
+    limits:
+      cpu: "150m"
+      memory: "64Mi"
+
