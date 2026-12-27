@@ -1,0 +1,4 @@
+server: "https://{{ hostvars['k3s-cp-01']['node_ip'] }}:6443"
+token: "{{ hostvars['k3s-cp-01']['k3s_node_token']['content'] | b64decode | trim }}"
+node-ip: "{{ node_ip }}"
+flannel-iface: "{{ ansible_default_ipv4.interface }}"

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpsBoard — Kubernetes Release & Incident Log</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --crit: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.02em; }
+    .sub { color: var(--muted); font-size: 0.9rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .label { color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    .val { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.98rem; margin-top: 4px; word-break: break-all; }
+    .ok-dot { color: var(--ok); font-weight: 600; }
+    .err-dot { color: var(--crit); font-weight: 600; }
+    form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 20px;
+    }
+    input, select, button {
+      font: inherit;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      background: #0b1120;
+      color: var(--text);
+    }
+    input { flex: 1 1 260px; }
+    button {
+      cursor: pointer;
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 600;
+      border: none;
+    }
+    button.secondary { background: #334155; color: var(--text); font-weight: 500; }
+    button.danger { background: #7f1d1d; color: #fecaca; font-weight: 500; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .sev-info { background: #0c4a6e; color: #bae6fd; }
+    .sev-warning { background: #78350f; color: #fde68a; }
+    .sev-critical { background: #7f1d1d; color: #fecaca; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.82rem; color: var(--muted); }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 20px;
+      padding: 12px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    a { color: var(--accent); text-decoration: none; font-size: 0.88rem; margin-right: 12px; }
+    #toast { color: var(--muted); font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>OpsBoard — Kubernetes Release &amp; Incident Tracker</h1>
+        <div class="sub">End-to-End DevOps Workload (K3s + Ingress-Nginx + PostgreSQL StatefulSet + Prometheus)</div>
+      </div>
+      <button class="secondary" type="button" id="refresh-btn">Refresh Pod / State</button>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <div class="label">Serving Pod (HOSTNAME)</div>
+        <div class="val" id="pod-name">loading...</div>
+      </div>
+      <div class="card">
+        <div class="label">Release Version</div>
+        <div class="val" id="app-version">-</div>
+      </div>
+      <div class="card">
+        <div class="label">Storage Backend</div>
+        <div class="val" id="db-status">-</div>
+      </div>
+      <div class="card">
+        <div class="label">Runtime &amp; Uptime</div>
+        <div class="val" id="runtime-info">-</div>
+      </div>
+    </section>
+
+    <form id="item-form">
+      <input type="text" id="title-input" placeholder="Log a deployment event or incident note..." maxlength="200" required>
+      <select id="severity-input">
+        <option value="info">INFO</option>
+        <option value="warning">WARNING</option>
+        <option value="critical">CRITICAL</option>
+      </select>
+      <button type="submit">Record Event</button>
+    </form>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Severity</th>
+          <th>Event / Note</th>
+          <th>Recorded By Pod</th>
+          <th>UTC Time</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody id="items-body">
+        <tr><td colspan="6" class="mono">Loading events...</td></tr>
+      </tbody>
+    </table>
+
+    <div class="toolbar">
+      <div>
+        <a href="/healthz" target="_blank">/healthz</a>
+        <a href="/api/v1/status" target="_blank">/api/v1/status</a>
+        <a href="/metrics" target="_blank">/metrics (Prometheus)</a>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span id="toast"></span>
+        <button class="secondary" type="button" id="slow-btn">Simulate 350ms Latency</button>
+        <button class="danger" type="button" id="err-btn">Simulate HTTP 500</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const toast = document.getElementById('toast');
+    function showToast(msg) {
+      toast.textContent = msg;
+      setTimeout(() => { if (toast.textContent === msg) toast.textContent = ''; }, 4000);
+    }
+
+    async function loadStatus() {
+      const res = await fetch('/api/v1/status');
+      const d = await res.json();
+      document.getElementById('pod-name').textContent = d.pod;
+      document.getElementById('app-version').textContent = d.version + ' (' + d.environment + ')';
+      const dbEl = document.getElementById('db-status');
+      dbEl.textContent = d.storage_backend + (d.db_up ? ' (OK)' : ' (DOWN)');
+      dbEl.className = 'val ' + (d.db_up ? 'ok-dot' : 'err-dot');
+      document.getElementById('runtime-info').textContent = d.goroutines + ' goroutines | ' + d.uptime_seconds + 's';
+    }
+
+    async function loadItems() {
+      const res = await fetch('/api/v1/items');
+      const items = await res.json();
+      const tbody = document.getElementById('items-body');
+      tbody.innerHTML = '';
+      if (!items || items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="mono">No events recorded yet.</td></tr>';
+        return;
+      }
+      for (const it of items) {
+        const tr = document.createElement('tr');
+        const tdId = document.createElement('td');
+        tdId.className = 'mono';
+        tdId.textContent = '#' + it.id;
+
+        const tdSev = document.createElement('td');
+        const badge = document.createElement('span');
+        badge.className = 'badge sev-' + it.severity;
+        badge.textContent = it.severity;
+        tdSev.appendChild(badge);
+
+        const tdTitle = document.createElement('td');
+        tdTitle.textContent = it.title;
+
+        const tdPod = document.createElement('td');
+        tdPod.className = 'mono';
+        tdPod.textContent = it.created_by;
+
+        const tdTime = document.createElement('td');
+        tdTime.className = 'mono';
+        tdTime.textContent = new Date(it.created_at).toISOString().replace('T', ' ').slice(0, 19);
+
+        const tdAct = document.createElement('td');
+        const delBtn = document.createElement('button');
+        delBtn.className = 'secondary';
+        delBtn.style.padding = '4px 8px';
+        delBtn.style.fontSize = '0.78rem';
+        delBtn.textContent = 'Delete';
+        delBtn.onclick = async () => {
+          await fetch('/api/v1/items/' + it.id, { method: 'DELETE' });
+          await refreshAll();
+        };
+        tdAct.appendChild(delBtn);
+
+        tr.append(tdId, tdSev, tdTitle, tdPod, tdTime, tdAct);
+        tbody.appendChild(tr);
+      }
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadStatus(), loadItems()]);
+    }
+
+    document.getElementById('item-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('title-input');
+      const sev = document.getElementById('severity-input').value;
+      const res = await fetch('/api/v1/items', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: input.value, severity: sev })
+      });
+      if (res.ok) {
+        input.value = '';
+        showToast('Saved via pod ' + (res.headers.get('X-Served-By') || ''));
+        await refreshAll();
+      }
+    });
+
+    document.getElementById('refresh-btn').onclick = refreshAll;
+    document.getElementById('slow-btn').onclick = async () => {
+      const t0 = performance.now();
+      await fetch('/api/v1/simulate/slow?ms=350');
+      showToast('Latency sample recorded (' + Math.round(performance.now() - t0) + 'ms)');
+      await loadStatus();
+    };
+    document.getElementById('err-btn').onclick = async () => {
+      const res = await fetch('/api/v1/simulate/error');
+      showToast('Triggered HTTP ' + res.status + ' (check Prometheus /metrics)');
+      await loadStatus();
+    };
+
+    refreshAll();
+  </script>
+</body>
+</html>

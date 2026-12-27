@@ -1,0 +1,5 @@
+---
+k3s_version: "v1.31.4+k3s1"
+helm_version: "v3.16.3"
+ingress_nginx_chart_version: "4.11.3"
+

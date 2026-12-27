@@ -1,0 +1,98 @@
+---
+- name: Read VM Tailscale IPv4 address for K3s TLS SAN
+  ansible.builtin.command: tailscale ip -4
+  register: tailscale_ip_cmd
+  changed_when: false
+
+- name: Ensure /etc/rancher/k3s directory exists
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Render declarative K3s server config
+  ansible.builtin.template:
+    src: config.yaml.j2
+    dest: /etc/rancher/k3s/config.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart k3s
+
+- name: Download official K3s install script to /usr/local/src/k3s-install.sh
+  ansible.builtin.get_url:
+    url: https://get.k3s.io
+    dest: /usr/local/src/k3s-install.sh
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Bootstrap K3s server (runs ONLY if k3s.service does not exist yet)
+  ansible.builtin.command: /usr/local/src/k3s-install.sh server
+  environment:
+    INSTALL_K3S_VERSION: "{{ k3s_version }}"
+  args:
+    creates: /etc/systemd/system/k3s.service
+
+- name: Ensure k3s service is enabled and running
+  ansible.builtin.systemd_service:
+    name: k3s
+    enabled: true
+    state: started
+
+- name: Wait until kube-apiserver TCP port 6443 is accepting connections
+  ansible.builtin.wait_for:
+    host: "{{ node_ip }}"
+    port: 6443
+    timeout: 120
+
+- name: Wait for K3s server node-token file to be generated
+  ansible.builtin.wait_for:
+    path: /var/lib/rancher/k3s/server/node-token
+    timeout: 60
+
+- name: Read node-token into memory (base64 encoded)
+  ansible.builtin.slurp:
+    src: /var/lib/rancher/k3s/server/node-token
+  register: k3s_node_token
+
+- name: Create ~/.kube directory for devops user on k3s-cp-01
+  ansible.builtin.file:
+    path: /home/devops/.kube
+    state: directory
+    owner: devops
+    group: devops
+    mode: "0700"
+
+- name: Read /etc/rancher/k3s/k3s.yaml into memory
+  ansible.builtin.slurp:
+    src: /etc/rancher/k3s/k3s.yaml
+  register: k3s_kubeconfig_b64
+
+- name: Write 0600 kubeconfig for devops user on k3s-cp-01
+  ansible.builtin.copy:
+    content: "{{ k3s_kubeconfig_b64.content | b64decode }}"
+    dest: /home/devops/.kube/config
+    owner: devops
+    group: devops
+    mode: "0600"
+  no_log: true
+
+- name: Ensure ~/.kube directory exists on local Debian Host
+  ansible.builtin.file:
+    path: "{{ lookup('env', 'HOME') }}/.kube"
+    state: directory
+    mode: "0700"
+  become: false
+  delegate_to: localhost
+
+- name: Write rewritten kubeconfig (192.168.122.11) on local Debian Host (100% idempotent!)
+  ansible.builtin.copy:
+    content: "{{ k3s_kubeconfig_b64.content | b64decode | regex_replace('https://127\\.0\\.0\\.1:6443', 'https://' ~ node_ip ~ ':6443') }}"
+    dest: "{{ lookup('env', 'HOME') }}/.kube/config"
+    mode: "0600"
+  become: false
+  delegate_to: localhost
+  no_log: true

@@ -1,0 +1,21 @@
+# Compiled binaries and test artifacts
+/server
+/opsboard
+*.out
+*.test
+coverage.*
+
+# Local secrets & environment files (NEVER commit secrets to Git!)
+.env
+.env.*
+kubeconfig
+*.kubeconfig
+
+# Editor / OS scratch files
+.DS_Store
+*.swp
+*~
+
+*.qcow2
+*.iso
+*secret*.yaml

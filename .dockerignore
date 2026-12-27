@@ -1,0 +1,9 @@
+.git
+.github
+infra
+k8s
+*.md
+*.out
+*.qcow2
+.env
+.env.*

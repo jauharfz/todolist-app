@@ -1,0 +1,10 @@
+write-kubeconfig-mode: "0600"
+node-ip: "{{ node_ip }}"
+advertise-address: "{{ node_ip }}"
+flannel-iface: "{{ ansible_default_ipv4.interface }}"
+tls-san:
+  - "{{ node_ip }}"
+  - "{{ tailscale_ip_cmd.stdout | trim }}"
+  - "k3s-cp-01"
+disable:
+  - traefik
