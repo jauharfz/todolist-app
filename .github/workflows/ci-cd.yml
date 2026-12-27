@@ -1,0 +1,146 @@
+name: CI/CD Pipeline (Test -> Build & Trivy Scan -> GHCR -> K3s Rollout)
+
+on:
+  push:
+    branches: ["master"]
+  pull_request:
+    branches: ["master"]
+  workflow_dispatch:
+
+# Least-privilege GITHUB_TOKEN permissions (packages: write required for ghcr.io push)
+permissions:
+  contents: read
+  packages: write
+
+env:
+  # Set to "." if go.mod & Dockerfile live at repo root, or "devops-app" if inside a subfolder:
+  APP_DIR: "."
+
+jobs:
+  # ============================================================================
+  # JOB 1: Fast Static Analysis & Concurrency Race-Detector Unit Tests (Cloud)
+  # ============================================================================
+  test:
+    name: Go Vet & Unit Tests (-race)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go 1.23 toolchain
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.23"
+          cache: false
+
+      - name: Run static analysis (go vet) and unit tests with race detector
+        working-directory: ${{ env.APP_DIR }}
+        run: |
+          go vet ./...
+          go test -v -race ./...
+
+  # ============================================================================
+  # JOB 2: Multi-Stage OCI Build -> Trivy CRITICAL CVE Gate -> GHCR Release
+  # ============================================================================
+  build-scan-push:
+    name: Build, Trivy CVE Scan & Push GHCR
+    needs: [test]
+    runs-on: ubuntu-latest
+    outputs:
+      image_uri: ${{ steps.meta.outputs.image_uri }}
+      version_tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compute lowercase GHCR image coordinates & immutable Git-SHA tag
+        id: meta
+        run: |
+          REPO_LOWER="$(echo "${GITHUB_REPOSITORY}" | tr '[:upper:]' '[:lower:]')"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          IMAGE="ghcr.io/${REPO_LOWER}"
+          TAG="sha-${SHORT_SHA}"
+          echo "image=${IMAGE}" >> "${GITHUB_OUTPUT}"
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "image_uri=${IMAGE}:${TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Build multi-stage non-root OCI image locally (stamping APP_VERSION)
+        run: |
+          docker build \
+            --build-arg APP_VERSION="${{ steps.meta.outputs.tag }}" \
+            -t "${{ steps.meta.outputs.image_uri }}" \
+            -t "${{ steps.meta.outputs.image }}:latest" \
+            "${{ env.APP_DIR }}"
+
+      - name: DevSecOps Gate — Scan image with Trivy (fail on fixable CRITICAL CVEs)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image_uri }}
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL"
+
+      - name: Log in to GitHub Container Registry (ghcr.io)
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push immutable :sha-xxxxxxx release image to ghcr.io
+        if: github.event_name != 'pull_request'
+        run: |
+          docker push "${{ steps.meta.outputs.image_uri }}"
+          docker push "${{ steps.meta.outputs.image }}:latest"
+
+  # ============================================================================
+  # JOB 3: Zero-Downtime K3s Rollout via Outbound Self-Hosted Runner (k3s-cp-01)
+  # ============================================================================
+  deploy:
+    name: Deploy to K3s (app-prod)
+    needs: [build-scan-push]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: [self-hosted, linux, x64]
+    steps:
+      - name: Checkout Kubernetes manifests
+        uses: actions/checkout@v4
+
+      - name: Apply K8s manifests & roll out immutable GHCR image
+        env:
+          KUBECONFIG: /home/devops/.kube/config
+          IMAGE_URI: ${{ needs.build-scan-push.outputs.image_uri }}
+          EXPECTED_VER: ${{ needs.build-scan-push.outputs.version_tag }}
+        run: |
+          set -euo pipefail
+          echo "Deploying ${IMAGE_URI} to K3s cluster..."
+
+          # 1. Apply declarative Namespace, ConfigMap, DB StatefulSet, Service & Ingress
+          kubectl apply -f k8s/00-namespace-and-config.yaml
+          kubectl apply -f k8s/01-postgres.yaml
+          kubectl apply -f k8s/03-app-service.yaml
+          kubectl apply -f k8s/04-app-ingress.yaml
+
+          # 2. Atomically inject exact immutable :sha-xxxxxxx image into Deployment & apply
+          sed "s|^\([[:space:]]*image:\).*|\1 ${IMAGE_URI}|" k8s/02-app-deployment.yaml \
+            | kubectl apply -f -
+
+          # 3. Block until zero-downtime RollingUpdate passes readinessProbes across replicas
+          kubectl rollout status deployment/devops-app -n app-prod --timeout=120s
+
+          # 4. Post-deploy live HTTP verification through ingress-nginx (handles ~1-2s EndpointSlice sync)
+          curl -fsS --retry 5 --retry-delay 2 http://192.168.122.11/healthz
+          for i in 1 2 3 4 5; do
+            STATUS_JSON="$(curl -fsS http://192.168.122.11/api/v1/status || true)"
+            if echo "${STATUS_JSON}" | grep -q "\"version\":\"${EXPECTED_VER}\""; then
+              echo "Live status response: ${STATUS_JSON}"
+              echo "SUCCESS: Live cluster is serving ${EXPECTED_VER}!"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "ERROR: Expected version ${EXPECTED_VER}, got: ${STATUS_JSON}" >&2
+          exit 1
+
